@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>ወልቃይት ገበያ | Welkait Gebeya</title>
+  <meta name="description" content="ወልቃይት ገበያ — ቃፍታ ሁመራ · ጠገዴ · ቆራሪት · ቤት ሙሉ" />
+  <meta property="og:title" content="ወልቃይት ገበያ | Welkait Gebeya" />
+  <meta property="og:description" content="የወልቃይት-ሁመራ ነጻ የኦንላይን ገበያ — ቃፍታ ሁመራ · ጠገዴ · ቆራሪት · ቤት ሙሉ" />
+  <meta property="og:image" content="https://welkaitgebeya.com/icon_512.png" />
+  <meta property="og:url" content="https://welkaitgebeya.com" />
+  <link rel="icon" href="icon_512.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background: #0f172a; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-20">
+  <!-- Owner Control Bar -->
+  <div id="ownerBar" class="hidden sticky top-0 z-40 bg-indigo-950 border-b border-indigo-700 px-4 py-2.5">
+    <div class="max-w-md mx-auto flex items-center justify-between gap-2">
+      <div class="text-xs">
+        <span class="font-bold text-indigo-300">👑 ባለቤት (Owner)</span>
+        <span id="siteStatusBadge" class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-600 text-white">ክፍት ነው</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="togglePauseBtn" onclick="toggleSitePause()" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white">⏸ አቁም (Pause)</button>
+        <button onclick="ownerLogout()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">ውጣ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Maintenance Screen -->
+  <div id="pausedScreen" class="hidden min-h-[80vh] flex flex-col items-center justify-center px-6 text-center">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 max-w-sm w-full space-y-3">
+      <div class="text-4xl">🛠️</div>
+      <h1 class="text-xl font-extrabold text-amber-400">ወልቃይት ገበያ</h1>
+      <p class="text-sm text-slate-300">አገልግሎቱ ለጊዜው ቆሟል (በጥገና ላይ ነው)። በቅርቡ ይመለሳል!</p>
+      <p class="text-xs text-slate-500">Welkait Gebeya is temporarily paused.</p>
+    </div>
+  </div>
+
+  <!-- Main App -->
+  <div id="appWrapper">
+    <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+      <div class="max-w-md mx-auto flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-extrabold text-amber-400">ወልቃይት ገበያ</h1>
+          <p class="text-[11px] text-slate-400">ቃፍታ ሁመራ · ጠገዴ · ቆራሪት · ቤት ሙሉ</p>
+        </div>
+        <button onclick="openModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-2 rounded-full">+ በነጻ ለጥፍ</button>
+      </div>
+      <div class="max-w-md mx-auto mt-2.5">
+        <input id="searchInput" oninput="renderFeed()" type="text" placeholder="ፈልግ... (ለምሳሌ፡ ሰሊጥ፣ ወርቅ፣ ቤት፣ ስራ)"
+          class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+        <p id="donkeyWarn" class="hidden text-xs text-red-400 mt-1">⚠️ የአህያ ማስታወቂያ ወይም ፍለጋ በዚህ ገበያ አይፈቀድም።</p>
+      </div>
+      <div id="locBar" class="max-w-md mx-auto flex gap-1.5 overflow-x-auto no-scrollbar mt-2.5"></div>
+      <div id="catBar" class="max-w-md mx-auto flex gap-1.5 overflow-x-auto no-scrollbar mt-2"></div>
+    </header>
+
+    <main id="feed" class="max-w-md mx-auto px-3 pt-3 space-y-4">
+      <div class="text-center py-12 text-slate-400 text-sm">ማስታወቂያዎችን በመጫን ላይ...</div>
+    </main>
+  </div>
+
+  <footer class="max-w-md mx-auto text-center py-8 text-xs text-slate-500">
+    <p>© ወልቃይት ገበያ</p>
+    <button id="ownerLoginTrigger" onclick="openLoginModal()" class="mt-2 text-slate-600 hover:text-slate-400 underline">ባለቤት መግቢያ (Owner)</button>
+  </footer>
+
+  <!-- Post Listing Modal -->
+  <div id="postModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-2xl sm:rounded-2xl p-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-base font-bold text-amber-400">አዲስ ማስታወቂያ ለጥፍ (በነጻ)</h2>
+        <button onclick="closeModal()" class="text-slate-400 text-xl px-2">&times;</button>
+      </div>
+      <form id="postForm" onsubmit="submitListing(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ዘርፍ (Category)</label>
+          <select id="fCategory" onchange="toggleLivestock()" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+            <option value="gold">ወርቅ (Gold)</option>
+            <option value="sesame">ሰሊጥ (Sesame)</option>
+            <option value="grains">ማሽላ፣ ጤፍ እና ሌሎች</option>
+            <option value="livestock">ከብቶች (በሬ/ላም/ፍየል/በግ)</option>
+            <option value="poultry">ዶሮዎች (Poultry)</option>
+            <option value="farmland">የእርሻ መሬት ኪራይ እና ሽያጭ</option>
+            <option value="house_rental">የቤት ኪራይ (አከራይ/ተከራይ)</option>
+            <option value="house_sale">የቤት ሽያጭ</option>
+            <option value="jobs">ሰራተኛ፣ አሰሪ እና ስራ</option>
+            <option value="tenders">ጨረታ (Tenders)</option>
+            <option value="construction">የቤቶች ግንባታ እና ኮንትራክተሮች</option>
+          </select>
+        </div>
+        <div id="livestockBox" class="hidden">
+          <label class="block text-xs text-slate-300 mb-1">የከብት አይነት (አህያ አይፈቀድም)</label>
+          <select id="fLivestock" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+            <option value="cattle">የዳልጋ ከብት (በሬ / ላም)</option>
+            <option value="goat">ፍየል (Goat)</option>
+            <option value="sheep">በግ (Sheep)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ርዕስ (Title)</label>
+          <input id="fTitle" maxlength="100" required placeholder="ለምሳሌ፡ ንጹህ የሁመራ ሰሊጥ 10 ኩንታል" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ዋጋ (በብር)</label>
+            <input id="fPrice" type="number" min="0" required placeholder="10500" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">መለኪያ (Unit)</label>
+            <input id="fUnit" maxlength="30" required placeholder="ኩንታል / ግራም / ወር" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">አካባቢ (Location)</label>
+            <select id="fLocation" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+              <option value="ቃፍታ ሁመራ">ቃፍታ ሁመራ</option>
+              <option value="ጠገዴ">ጠገዴ</option>
+              <option value="ቆራሪት">ቆራሪት</option>
+              <option value="ቤት ሙሉ">ቤት ሙሉ</option>
+              <option value="ሌላ (ወልቃይት)">ሌላ (ወልቃይት)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ስልክ ቁጥር</label>
+            <input id="fPhone" type="tel" maxlength="20" required placeholder="09..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ፎቶ (አማራጭ — በራሱ ይቀንሳል)</label>
+          <input id="fFile" type="file" accept="image/*" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white" />
+        </div>
+        <p id="formError" class="hidden text-xs text-red-400"></p>
+        <button id="submitBtn" type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl">ማስታወቂያውን ለጥፍ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Owner Login Modal -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center px-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-sm rounded-2xl p-5">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-base font-bold text-indigo-400">👑 የባለቤት መግቢያ</h2>
+        <button onclick="closeLoginModal()" class="text-slate-400 text-xl px-2">&times;</button>
+      </div>
+      <form onsubmit="ownerLogin(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ኢሜይል</label>
+          <input id="loginEmail" type="email" required value="negisuberihun13@gmail.com" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ፓስወርድ</label>
+          <input id="loginPass" type="password" required placeholder="••••••••" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+        </div>
+        <p id="loginError" class="hidden text-xs text-red-400"></p>
+        <button id="loginBtn" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl">ግባ (Login)</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ossmyaruaxdpffifrget.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAVE9sUxKiiKAAlE8bnXKg_ryPocGLk';
+    const OWNER_EMAIL = 'negisuberihun13@gmail.com';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const LOCATIONS = ['ሁሉም', 'ቃፍታ ሁመራ', 'ጠገዴ', 'ቆራሪት', 'ቤት ሙሉ', 'ሌላ (ወልቃይት)'];
+    const CATEGORIES = {
+      all: 'ሁሉም', gold: 'ወርቅ', sesame: 'ሰሊጥ', grains: 'ማሽላ/ጤፍ',
+      livestock: 'ከብቶች', poultry: 'ዶሮዎች', farmland: 'እርሻ መሬት',
+      house_rental: 'ቤት ኪራይ', house_sale: 'ቤት ሽያጭ', jobs: 'ስራ/ሰራተኛ',
+      tenders: 'ጨረታ', construction: 'ግንባታ'
+    };
+    const CAT_IMAGES = {
+      gold: 'gold.png', sesame: 'sesame.png', grains: 'grain.png',
+      livestock: 'livestock.png', poultry: 'poultry.png', farmland: 'farmland.png',
+      house_rental: 'rent.png', house_sale: 'sale.png', jobs: 'jobs.png',
+      tenders: 'tender.png', construction: 'build.png'
+    };
+    const PRICE_RANGES = {
+      gold: [5500, 7500], sesame: [9000, 12500], grains: [3500, 6500],
+      livestock: [15000, 90000], poultry: [300, 900], house_rental: [1500, 12000],
+      farmland: [8000, 40000], jobs: [300, 1200]
+    };
+
+    let selectedLoc = 'ሁሉም', selectedCat = 'all', allListings = [], isOwner = false, isPaused = false;
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function compressImage(file) {
+      return new Promise(resolve => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxW = 1000;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', 0.75);
+        };
+        img.onerror = () => resolve(file);
+        img.src = url;
+      });
+    }
+
+    async function initApp() {
+      const { data: { session } } = await sb.auth.getSession();
+      isOwner = !!(session && session.user && session.user.email === OWNER_EMAIL);
+      await loadSiteSettings();
+      renderFilters();
+      if (!isPaused || isOwner) await loadListings();
+    }
+
+    async function loadSiteSettings() {
+      const { data } = await sb.from('site_settings').select('is_paused').eq('id', 1).single();
+      isPaused = !!(data && data.is_paused);
+      updateOwnerUI();
+    }
+
+    function updateOwnerUI() {
+      const ownerBar = document.getElementById('ownerBar');
+      const pausedScreen = document.getElementById('pausedScreen');
+      const appWrapper = document.getElementById('appWrapper');
+      const statusBadge = document.getElementById('siteStatusBadge');
+      const toggleBtn = document.getElementById('togglePauseBtn');
+      const loginTrigger = document.getElementById('ownerLoginTrigger');
+
+      if (isOwner) {
+        ownerBar.classList.remove('hidden');
+        loginTrigger.classList.add('hidden');
+        statusBadge.textContent = isPaused ? 'ቆሟል (Paused)' : 'ክፍት ነው';
+        statusBadge.className = `ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold text-white ${isPaused ? 'bg-red-600' : 'bg-green-600'}`;
+        toggleBtn.textContent = isPaused ? '▶ ቀጥል (Continue)' : '⏸ አቁም (Pause)';
+        toggleBtn.className = `text-xs font-bold px-3 py-1.5 rounded-lg text-white ${isPaused ? 'bg-green-600 hover:bg-green-500' : 'bg-red-600 hover:bg-red-500'}`;
+        pausedScreen.classList.add('hidden');
+        appWrapper.classList.remove('hidden');
+      } else {
+        ownerBar.classList.add('hidden');
+        loginTrigger.classList.remove('hidden');
+        pausedScreen.classList.toggle('hidden', !isPaused);
+        appWrapper.classList.toggle('hidden', isPaused);
+      }
+    }
+
+    async function toggleSitePause() {
+      const btn = document.getElementById('togglePauseBtn');
+      btn.disabled = true;
+      const nextState = !isPaused;
+      const { error } = await sb.from('site_settings').update({ is_paused: nextState }).eq('id', 1);
+      btn.disabled = false;
+      if (error) return alert('ስህተት፦ ' + error.message);
+      isPaused = nextState;
+      updateOwnerUI();
+    }
+
+    async function deleteListing(id) {
+      if (!confirm('ይህንን ማስታወቂያ ማጥፋት ትፈልጋለህ?')) return;
+      const { error } = await sb.from('listings').delete().eq('id', id);
+      if (error) return alert('ማጥፋት አልተቻለም፦ ' + error.message);
+      loadListings();
+    }
+
+    function openLoginModal() { document.getElementById('loginModal').classList.remove('hidden'); }
+    function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
+
+    async function ownerLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError'), btn = document.getElementById('loginBtn');
+      errEl.classList.add('hidden');
+      btn.disabled = true; btn.textContent = 'በመግባት ላይ...';
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPass').value;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      btn.disabled = false; btn.textContent = 'ግባ (Login)';
+      if (error || !data.user || data.user.email !== OWNER_EMAIL) {
+        errEl.textContent = 'ኢሜይል ወይም ፓስወርድ ተሳስቷል።';
+        return errEl.classList.remove('hidden');
+      }
+      isOwner = true; closeLoginModal(); updateOwnerUI(); loadListings();
+    }
+
+    async function ownerLogout() {
+      await sb.auth.signOut();
+      isOwner = false; updateOwnerUI(); renderFeed();
+    }
+
+    function priceBadge(cat, price) {
+      const r = PRICE_RANGES[cat];
+      if (!r) return '';
+      const [low, high] = r;
+      if (price < low * 0.9) return `<span class="text-[11px] px-2 py-0.5 rounded bg-green-900/70 text-green-300">🤖 ጥሩ ዋጋ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+      if (price > high * 1.1) return `<span class="text-[11px] px-2 py-0.5 rounded bg-red-900/70 text-red-300">🤖 ከፍተኛ ዋጋ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+      return `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-900/70 text-amber-300">🤖 ተመጣጣኝ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+    }
+
+    function renderFilters() {
+      document.getElementById('locBar').innerHTML = LOCATIONS.map(l => `
+        <button onclick="selectedLoc='${l}';renderFilters();renderFeed();"
+          class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${selectedLoc===l ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">📍 ${l}</button>`).join('');
+      document.getElementById('catBar').innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `
+        <button onclick="selectedCat='${k}';renderFilters();renderFeed();"
+          class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${selectedCat===k ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${v}</button>`).join('');
+    }
+
+    async function loadListings() {
+      const { data, error } = await sb.from('listings').select('*').eq('status', 'active').order('created_at', { ascending: false });
+      if (error) return document.getElementById('feed').innerHTML = `<div class="text-center py-10 text-red-400 text-sm">ስህተት፦ ${esc(error.message)}</div>`;
+      allListings = data || [];
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const warn = document.getElementById('donkeyWarn');
+      if (/(donkey|አህያ)/i.test(q)) { warn.classList.remove('hidden'); return document.getElementById('feed').innerHTML = ''; }
+      warn.classList.add('hidden');
+
+      const filtered = allListings.filter(item => {
+        if (selectedLoc !== 'ሁሉም' && item.location !== selectedLoc) return false;
+        if (selectedCat !== 'all' && item.category !== selectedCat) return false;
+        if (q && !(item.title || '').toLowerCase().includes(q) && !(item.location || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const feed = document.getElementById('feed');
+      if (!filtered.length) {
+        feed.innerHTML = `<div class="text-center py-14 bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
+          <p class="text-slate-300 font-semibold">ገና ማስታወቂያ የለም</p>
+          <p class="text-xs text-slate-400 mt-1">የመጀመሪያውን ማስታወቂያ በነጻ ለጥፍ!</p>
+          <button onclick="openModal()" class="mt-4 bg-amber-500 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-full">+ ማስታወቂያ ለጥፍ</button></div>`;
+        return;
+      }
+
+      feed.innerHTML = filtered.map(l => {
+        const cleanPhone = (l.phone || '').replace(/\D/g, '');
+        const safePhone = esc(l.phone);
+        const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent('ሰላም፣ ወልቃይት ገበያ ላይ የለጠፍከውን ' + (l.title || '') + ' በተመለከተ ነው።')}`;
+        const imgSrc = l.media_url || CAT_IMAGES[l.category];
+        return `
+          <article class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+            ${imgSrc ? `<img src="${esc(imgSrc)}" alt="${esc(l.title)}" class="w-full h-56 object-cover bg-slate-800" loading="lazy" />` : ''}
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold bg-amber-500/20 text-amber-400 px-2.5 py-0.5 rounded-full">${esc(CATEGORIES[l.category] || l.category)}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-slate-400">📍 ${esc(l.location)}</span>
+                  ${isOwner ? `<button onclick="deleteListing('${esc(l.id)}')" class="text-[11px] bg-red-600/20 text-red-400 border border-red-700/50 px-2 py-0.5 rounded-lg font-bold">🗑️ አጥፋ</button>` : ''}
+                </div>
+              </div>
+              <h2 class="text-lg font-bold text-white">${esc(l.title)}</h2>
+              <p class="text-2xl font-extrabold text-amber-400">${Number(l.price).toLocaleString()} ብር <span class="text-xs font-normal text-slate-400">/ ${esc(l.unit)}</span></p>
+              <div>${priceBadge(l.category, Number(l.price))}</div>
+              <div class="grid grid-cols-3 gap-2 pt-2">
+                            <a href="tel:${safePhone}" class="bg-green-600 hover:bg-green-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">📞 ደውል</a>
+                <a href="${waUrl}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">WhatsApp</a>
+                <a href="sms:${safePhone}" class="bg-blue-600 hover:bg-blue-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">✉ SMS</a>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function openModal() { document.getElementById('postModal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('postModal').classList.add('hidden'); }
+    function toggleLivestock() {
+      document.getElementById('livestockBox').classList.toggle('hidden', document.getElementById('fCategory').value !== 'livestock');
+    }
+
+    async function submitListing(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('formError'), btn = document.getElementById('submitBtn');
+      errEl.classList.add('hidden');
+
+      if (!isOwner) {
+        const last = Number(localStorage.getItem('wg_last_post') || 0);
+        const diff = Math.ceil((60000 - (Date.now() - last)) / 1000);
+        if (diff > 0) {
+          errEl.textContent = `⏳ እባክዎ ሌላ ማስታወቂያ ከመለጠፍዎ በፊት ${diff} ሰከንድ ይጠብቁ።`;
+          return errEl.classList.remove('hidden');
+        }
+      }
+
+      const title = document.getElementById('fTitle').value.trim();
+      if (/(donkey|አህያ)/i.test(title)) {
+        errEl.textContent = '⚠️ የአህያ ማስታወቂያ መለጠፍ አይፈቀድም።';
+        return errEl.classList.remove('hidden');
+      }
+
+      btn.disabled = true; btn.textContent = 'በመላክ ላይ...';
+      let media_url = null;
+      const file = document.getElementById('fFile').files[0];
+      if (file) {
+        const compressed = await compressImage(file);
+        const path = `${Date.now()}.jpg`;
+        const { error: upErr } = await sb.storage.from('listing-media').upload(path, compressed, { contentType: 'image/jpeg' });
+        if (!upErr) {
+          const { data: pub } = sb.storage.from('listing-media').getPublicUrl(path);
+          media_url = pub.publicUrl;
+        }
+      }
+
+      const category = document.getElementById('fCategory').value;
+      const payload = {
+        category, title,
+        price: Number(document.getElementById('fPrice').value),
+        unit: document.getElementById('fUnit').value.trim(),
+        location: document.getElementById('fLocation').value,
+        phone: document.getElementById('fPhone').value.trim(),
+        media_url,
+        livestock_type: category === 'livestock' ? document.getElementById('fLivestock').value : null
+      };
+
+      const { error } = await sb.from('listings').insert([payload]);
+      btn.disabled = false; btn.textContent = 'ማስታወቂያውን ለጥፍ';
+      if (error) {
+        errEl.textContent = 'ስህተት፦ ' + error.message;
+        return errEl.classList.remove('hidden');
+      }
+
+      localStorage.setItem('wg_last_post', String(Date.now()));
+      document.getElementById('postForm').reset();
+      toggleLivestock(); closeModal(); loadListings();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
