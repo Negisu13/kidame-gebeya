@@ -410,4 +410,76 @@
               <div class="grid grid-cols-3 gap-2 pt-2">
                 <a href="tel:${l.phone}" class="bg-green-600 hover:bg-green-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">📞 ደውል</a>
                 <a href="${waUrl}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">WhatsApp</a>
-                errEl.textContent
+                <a href="sms:${l.phone}" class="bg-blue-600 hover:bg-blue-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">✉ SMS</a>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function openModal() { document.getElementById('postModal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('postModal').classList.add('hidden'); }
+    function toggleLivestock() {
+      const cat = document.getElementById('fCategory').value;
+      document.getElementById('livestockBox').classList.toggle('hidden', cat !== 'livestock');
+    }
+
+    async function submitListing(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('formError');
+      const btn = document.getElementById('submitBtn');
+      errEl.classList.add('hidden');
+
+      const title = document.getElementById('fTitle').value.trim();
+      if (/(donkey|አህያ)/i.test(title)) {
+        errEl.textContent = '⚠️ የአህያ ማስታወቂያ መለጠፍ አይፈቀድም።';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'በመላክ ላይ...';
+
+      let media_url = null;
+      const file = document.getElementById('fFile').files[0];
+      if (file) {
+        const path = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+        const { error: upErr } = await sb.storage.from('listing-media').upload(path, file);
+        if (!upErr) {
+          const { data: pub } = sb.storage.from('listing-media').getPublicUrl(path);
+          media_url = pub.publicUrl;
+        }
+      }
+
+      const category = document.getElementById('fCategory').value;
+      const payload = {
+        category,
+        title,
+        price: Number(document.getElementById('fPrice').value),
+        unit: document.getElementById('fUnit').value.trim(),
+        location: document.getElementById('fLocation').value,
+        phone: document.getElementById('fPhone').value.trim(),
+        media_url,
+        livestock_type: category === 'livestock' ? document.getElementById('fLivestock').value : null
+      };
+
+      const { error } = await sb.from('listings').insert([payload]);
+      btn.disabled = false;
+      btn.textContent = 'ማስታወቂያውን ለጥፍ';
+
+      if (error) {
+        errEl.textContent = 'ስህተት፦ ' + error.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('postForm').reset();
+      toggleLivestock();
+      closeModal();
+      loadListings();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
