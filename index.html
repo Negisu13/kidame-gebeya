@@ -1,1 +1,304 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>የቅዳሜ ገበያ | Kidame Gebeya</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background: #0f172a; color: #fff; font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="pb-20">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-md mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-extrabold text-amber-400">የቅዳሜ ገበያ</h1>
+        <p class="text-[11px] text-slate-400">ቃፍታ ሁመራ · ጠገዴ · ቆራሪት · ቤት ሙሉ</p>
+      </div>
+      <button onclick="openModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-2 rounded-full">
+        + በነጻ ለጥፍ
+      </button>
+    </div>
+
+    <!-- Search -->
+    <div class="max-w-md mx-auto mt-2.5">
+      <input id="searchInput" oninput="renderFeed()" type="text" placeholder="ፈልግ... (ለምሳሌ፡ ሰሊጥ፣ ወርቅ፣ ቤት፣ ስራ)"
+        class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-500" />
+      <p id="donkeyWarn" class="hidden text-xs text-red-400 mt-1">⚠️ የአህያ ማስታወቂያ ወይም ፍለጋ በዚህ ገበያ አይፈቀድም።</p>
+    </div>
+
+    <!-- Location Filter -->
+    <div id="locBar" class="max-w-md mx-auto flex gap-1.5 overflow-x-auto no-scrollbar mt-2.5"></div>
+
+    <!-- Category Filter -->
+    <div id="catBar" class="max-w-md mx-auto flex gap-1.5 overflow-x-auto no-scrollbar mt-2"></div>
+  </header>
+
+  <!-- Feed -->
+  <main id="feed" class="max-w-md mx-auto px-3 pt-3 space-y-4">
+    <div class="text-center py-12 text-slate-400 text-sm">ማስታወቂያዎችን በመጫን ላይ...</div>
+  </main>
+
+  <!-- Post Listing Modal -->
+  <div id="postModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-t-2xl sm:rounded-2xl p-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-base font-bold text-amber-400">አዲስ ማስታወቂያ ለጥፍ (በነጻ)</h2>
+        <button onclick="closeModal()" class="text-slate-400 text-xl px-2">&times;</button>
+      </div>
+
+      <form id="postForm" onsubmit="submitListing(event)" class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ዘርፍ (Category)</label>
+          <select id="fCategory" onchange="toggleLivestock()" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+            <option value="gold">ወርቅ (Gold)</option>
+            <option value="sesame">ሰሊጥ (Sesame)</option>
+            <option value="grains">ማሽላ፣ ጤፍ እና ሌሎች</option>
+            <option value="livestock">ከብቶች (በሬ/ላም/ፍየል/በግ)</option>
+            <option value="poultry">ዶሮዎች (Poultry)</option>
+            <option value="farmland">የእርሻ መሬት ኪራይ እና ሽያጭ</option>
+            <option value="house_rental">የቤት ኪራይ (አከራይ/ተከራይ)</option>
+            <option value="house_sale">የቤት ሽያጭ</option>
+            <option value="jobs">ሰራተኛ፣ አሰሪ እና ስራ</option>
+            <option value="tenders">ጨረታ (Tenders)</option>
+            <option value="construction">የቤቶች ግንባታ እና ኮንትራክተሮች</option>
+          </select>
+        </div>
+
+        <div id="livestockBox" class="hidden">
+          <label class="block text-xs text-slate-300 mb-1">የከብት አይነት (አህያ አይፈቀድም)</label>
+          <select id="fLivestock" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+            <option value="cattle">የዳልጋ ከብት (በሬ / ላም)</option>
+            <option value="goat">ፍየል (Goat)</option>
+            <option value="sheep">በግ (Sheep)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ርዕስ (Title)</label>
+          <input id="fTitle" required placeholder="ለምሳሌ፡ ንጹህ የሁመራ ሰሊጥ 10 ኩንታል" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ዋጋ (በብር)</label>
+            <input id="fPrice" type="number" min="0" required placeholder="10500" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">መለኪያ (Unit)</label>
+            <input id="fUnit" required placeholder="ኩንታል / ግራም / ወር" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">አካባቢ (Location)</label>
+            <select id="fLocation" required class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white">
+              <option value="ቃፍታ ሁመራ">ቃፍታ ሁመራ</option>
+              <option value="ጠገዴ">ጠገዴ</option>
+              <option value="ቆራሪት">ቆራሪት</option>
+              <option value="ቤት ሙሉ">ቤት ሙሉ</option>
+              <option value="ሌላ (ወልቃይት)">ሌላ (ወልቃይት)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-300 mb-1">ስልክ ቁጥር</label>
+            <input id="fPhone" type="tel" required placeholder="09..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2.5 text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">ፎቶ (አማራጭ)</label>
+          <input id="fFile" type="file" accept="image/*" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-700 file:text-white" />
+        </div>
+
+        <p id="formError" class="hidden text-xs text-red-400"></p>
+
+        <button id="submitBtn" type="submit" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 rounded-xl">
+          ማስታወቂያውን ለጥፍ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ossmyaruaxdpffifrget.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_nAVE9sUxKiiKAAlE8bnXKg_ryPocGLk';
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const LOCATIONS = ['ሁሉም', 'ቃፍታ ሁመራ', 'ጠገዴ', 'ቆራሪት', 'ቤት ሙሉ', 'ሌላ (ወልቃይት)'];
+    const CATEGORIES = {
+      all: 'ሁሉም', gold: 'ወርቅ', sesame: 'ሰሊጥ', grains: 'ማሽላ/ጤፍ',
+      livestock: 'ከብቶች', poultry: 'ዶሮዎች', farmland: 'እርሻ መሬት',
+      house_rental: 'ቤት ኪራይ', house_sale: 'ቤት ሽያጭ', jobs: 'ስራ/ሰራተኛ',
+      tenders: 'ጨረታ', construction: 'ግንባታ'
+    };
+    const PRICE_RANGES = {
+      gold: [5500, 7500], sesame: [9000, 12500], grains: [3500, 6500],
+      livestock: [15000, 90000], poultry: [300, 900], house_rental: [1500, 12000],
+      farmland: [8000, 40000], jobs: [300, 1200]
+    };
+
+    let selectedLoc = 'ሁሉም';
+    let selectedCat = 'all';
+    let allListings = [];
+
+    function priceBadge(cat, price) {
+      const r = PRICE_RANGES[cat];
+      if (!r) return '';
+      const [low, high] = r;
+      if (price < low * 0.9) return `<span class="text-[11px] px-2 py-0.5 rounded bg-green-900/70 text-green-300">🤖 ጥሩ ዋጋ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+      if (price > high * 1.1) return `<span class="text-[11px] px-2 py-0.5 rounded bg-red-900/70 text-red-300">🤖 ከፍተኛ ዋጋ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+      return `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-900/70 text-amber-300">🤖 ተመጣጣኝ (${low.toLocaleString()}–${high.toLocaleString()} ብር)</span>`;
+    }
+
+    function renderFilters() {
+      document.getElementById('locBar').innerHTML = LOCATIONS.map(l => `
+        <button onclick="selectedLoc='${l}';renderFilters();renderFeed();"
+          class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${selectedLoc===l ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+          📍 ${l}
+        </button>`).join('');
+
+      document.getElementById('catBar').innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `
+        <button onclick="selectedCat='${k}';renderFilters();renderFeed();"
+          class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold ${selectedCat===k ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">
+          ${v}
+        </button>`).join('');
+    }
+
+    async function loadListings() {
+      const { data, error } = await sb.from('listings').select('*').eq('status', 'active').order('created_at', { ascending: false });
+      if (error) {
+        document.getElementById('feed').innerHTML = `<div class="text-center py-10 text-red-400 text-sm">ስህተት፦ ${error.message}</div>`;
+        return;
+      }
+      allListings = data || [];
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const warn = document.getElementById('donkeyWarn');
+      if (/(donkey|አህያ)/i.test(q)) {
+        warn.classList.remove('hidden');
+        document.getElementById('feed').innerHTML = '';
+        return;
+      }
+      warn.classList.add('hidden');
+
+      const filtered = allListings.filter(item => {
+        if (selectedLoc !== 'ሁሉም' && item.location !== selectedLoc) return false;
+        if (selectedCat !== 'all' && item.category !== selectedCat) return false;
+        if (q && !item.title.toLowerCase().includes(q) && !item.location.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const feed = document.getElementById('feed');
+      if (!filtered.length) {
+        feed.innerHTML = `
+          <div class="text-center py-14 bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
+            <p class="text-slate-300 font-semibold">ገና ማስታወቂያ የለም</p>
+            <p class="text-xs text-slate-400 mt-1">የመጀመሪያውን ማስታወቂያ በነጻ ለጥፍ!</p>
+            <button onclick="openModal()" class="mt-4 bg-amber-500 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-full">+ ማስታወቂያ ለጥፍ</button>
+          </div>`;
+        return;
+      }
+
+      feed.innerHTML = filtered.map(l => {
+        const cleanPhone = (l.phone || '').replace(/\D/g, '');
+        const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent('ሰላም፣ የቅዳሜ ገበያ ላይ የለጠፍከውን ' + l.title + ' በተመለከተ ነው።')}`;
+        return `
+          <article class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+            ${l.media_url ? `<img src="${l.media_url}" alt="${l.title}" class="w-full h-56 object-cover bg-slate-800" loading="lazy" />` : ''}
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold bg-amber-500/20 text-amber-400 px-2.5 py-0.5 rounded-full">${CATEGORIES[l.category] || l.category}</span>
+                <span class="text-xs text-slate-400">📍 ${l.location}</span>
+              </div>
+              <h2 class="text-lg font-bold text-white">${l.title}</h2>
+              <p class="text-2xl font-extrabold text-amber-400">${Number(l.price).toLocaleString()} ብር <span class="text-xs font-normal text-slate-400">/ ${l.unit}</span></p>
+              <div>${priceBadge(l.category, Number(l.price))}</div>
+              <div class="grid grid-cols-3 gap-2 pt-2">
+                <a href="tel:${l.phone}" class="bg-green-600 hover:bg-green-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">📞 ደውል</a>
+                <a href="${waUrl}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">WhatsApp</a>
+                <a href="sms:${l.phone}" class="bg-blue-600 hover:bg-blue-500 text-white text-center py-2.5 rounded-xl text-xs font-bold">✉ SMS</a>
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    function openModal() { document.getElementById('postModal').classList.remove('hidden'); }
+    function closeModal() { document.getElementById('postModal').classList.add('hidden'); }
+    function toggleLivestock() {
+      const cat = document.getElementById('fCategory').value;
+      document.getElementById('livestockBox').classList.toggle('hidden', cat !== 'livestock');
+    }
+
+    async function submitListing(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('formError');
+      const btn = document.getElementById('submitBtn');
+      errEl.classList.add('hidden');
+
+      const title = document.getElementById('fTitle').value.trim();
+      if (/(donkey|አህያ)/i.test(title)) {
+        errEl.textContent = '⚠️ የአህያ ማስታወቂያ መለጠፍ አይፈቀድም።';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'በመላክ ላይ...';
+
+      let media_url = null;
+      const file = document.getElementById('fFile').files[0];
+      if (file) {
+        const path = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9.]/g, '_')}`;
+        const { error: upErr } = await sb.storage.from('listing-media').upload(path, file);
+        if (!upErr) {
+          const { data: pub } = sb.storage.from('listing-media').getPublicUrl(path);
+          media_url = pub.publicUrl;
+        }
+      }
+
+      const category = document.getElementById('fCategory').value;
+      const payload = {
+        category,
+        title,
+        price: Number(document.getElementById('fPrice').value),
+        unit: document.getElementById('fUnit').value.trim(),
+        location: document.getElementById('fLocation').value,
+        phone: document.getElementById('fPhone').value.trim(),
+        media_url,
+        livestock_type: category === 'livestock' ? document.getElementById('fLivestock').value : null
+      };
+
+      const { error } = await sb.from('listings').insert([payload]);
+      btn.disabled = false;
+      btn.textContent = 'ማስታወቂያውን ለጥፍ';
+
+      if (error) {
+        errEl.textContent = 'ስህተት፦ ' + error.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('postForm').reset();
+      toggleLivestock();
+      closeModal();
+      loadListings();
+    }
+
+    renderFilters();
+    loadListings();
+  </script>
+</body>
+</html>
 
